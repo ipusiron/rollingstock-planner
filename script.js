@@ -103,7 +103,13 @@ setTheme(currentTheme);
    Tabs
 ==================================*/
 const tabs = $$('.tab');
+let shoppingRevision = 0;
+function resetShoppingCopy() {
+  shoppingRevision++;
+  $('#shoppingStatus').textContent = '';
+}
 function activateTab(btn, focus = false) {
+  if (btn.dataset.tab !== 'alerts') resetShoppingCopy();
   tabs.forEach(tab => {
     const selected = tab === btn;
     tab.classList.toggle('active', selected);
@@ -729,6 +735,7 @@ function drawCoverageCharts() {
    Init
 ==================================*/
 function renderShopping() {
+  resetShoppingCopy();
   let result;
   try { result = StockActions.shopping(currentState(), $('#shoppingBottleMl').value); }
   catch (_) {
@@ -764,14 +771,17 @@ function renderShopping() {
   $('#shoppingText').value = lines.join('\n');
   $('#shoppingPrint').textContent = lines.join('\n');
 }
-$('#shoppingBottleMl').addEventListener('input', () => { $('#shoppingStatus').textContent = ''; renderShopping(); });
+$('#shoppingBottleMl').addEventListener('input', renderShopping);
 $('#copyShopping').addEventListener('click', async () => {
   renderShopping();
   if ($('#copyShopping').disabled) return;
+  const revision = shoppingRevision;
   try {
     await navigator.clipboard.writeText($('#shoppingText').value);
+    if (revision !== shoppingRevision) return;
     $('#shoppingStatus').textContent = t('copied');
   } catch (_) {
+    if (revision !== shoppingRevision) return;
     $('#shoppingText').focus(); $('#shoppingText').select();
     $('#shoppingStatus').textContent = t('copyFailed');
   }

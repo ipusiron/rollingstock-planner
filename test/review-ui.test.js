@@ -29,3 +29,32 @@ test('invalid imported date types cannot overwrite the current saved data', () =
     assert.equal(map.get(S.KEY), before);
   }
 });
+
+test('a clipboard result belongs only to the shopping memo that was copied', async () => {
+  const js = read('script.js');
+  const pending = [];
+  let click, selected = false;
+  const elements = {
+    '#shoppingText': { value: 'memo', focus() {}, select() { selected = true; } },
+    '#shoppingStatus': {},
+    '#copyShopping': { addEventListener(type, fn) { click = fn; } }
+  };
+  const context = {
+    $: key => elements[key], t: key => key,
+    navigator: {clipboard: {writeText: () => new Promise((resolve, reject) => pending.push({resolve, reject}))}}
+  };
+  require('node:vm').runInNewContext(
+    js.slice(js.indexOf('let shoppingRevision'), js.indexOf('function activateTab')) +
+    'function renderShopping() { resetShoppingCopy(); }\n' +
+    js.slice(js.indexOf("$('#copyShopping').addEventListener"), js.indexOf("$('#printShopping').addEventListener")), context);
+  const first = click(), second = click();
+  pending[1].resolve(); await second;
+  pending[0].reject(); await first;
+  assert.equal(elements['#shoppingStatus'].textContent, 'copied');
+  assert.equal(selected, false);
+  const third = click();
+  context.resetShoppingCopy();
+  pending[2].resolve(); await third;
+  assert.equal(elements['#shoppingStatus'].textContent, '');
+  assert.match(js, /function renderShopping\(\)\s*\{\s*resetShoppingCopy\(\)/);
+});
